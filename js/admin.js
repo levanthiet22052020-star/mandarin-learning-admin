@@ -46,7 +46,54 @@ const I = {
   secQuiz: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
   secWarmup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>',
   secConvo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>',
+  volume: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>',
 };
+
+/* ─── Nghe thử phát âm tiếng Trung (js/audio.js) ─── */
+function adminSpeak(text, btn) {
+  if (window.AdminAudio && text) window.AdminAudio.speak(text, btn);
+}
+
+/* ─── Cập nhật tiêu đề bài & số đếm trên sidebar ─── */
+function refreshSidebarCounts() {
+  const cur = typeof Store.currentLesson === 'function' ? Store.currentLesson() : null;
+  const sub = document.getElementById('sidebar-lesson-sub');
+  if (sub) {
+    sub.textContent = cur
+      ? ((cur.badge || ('Bài ' + cur.num)) + (cur.zh ? ' · ' + cur.zh : ''))
+      : 'Chưa chọn bài';
+  }
+  const webLink = document.getElementById('sidebar-web-link');
+  if (webLink && typeof WEB_BASE === 'string' && WEB_BASE) {
+    webLink.href = cur && cur.id ? (WEB_BASE + '?lesson=' + encodeURIComponent(cur.id)) : WEB_BASE;
+  }
+  const countMap = {
+    'Bài học': (Store.listLessons ? Store.listLessons().length : 0),
+    'Lớp học': (Store.classes || []).length,
+    'Giao bài': (Store.assignments || []).length,
+    'Từ vựng': Store.list('vocab').length,
+    'Thẻ nhớ': Store.list('vocab').length,
+    'Hội thoại': Store.list('dialogs').length,
+    'Trắc nghiệm': Store.list('mc').length,
+    'Điền từ': Store.list('fill').length,
+    'Sắp xếp': Store.list('sort').length,
+    'Nối câu': Store.list('match').length,
+    'Khởi động': Store.list('warmup').length,
+    'Luyện nói': Store.list('convo').length,
+    'Ngữ pháp': Store.list('grammar').length,
+  };
+  document.querySelectorAll('.sidebar-nav .nav-item').forEach((btn) => {
+    const t = btn.dataset.title;
+    if (!(t in countMap)) return;
+    let badge = btn.querySelector('.count');
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'count';
+      btn.appendChild(badge);
+    }
+    badge.textContent = String(countMap[t]);
+  });
+}
 
 /* ─── Toast ─── */
 function toast(title, msg, type = 'info') {
@@ -113,6 +160,8 @@ function showView(name, navItem) {
   if (name === 'convo') renderConvo();
   if (name === 'grammar') renderGrammar();
   if (name === 'lessons') renderLessons();
+  if (name === 'classes') renderClasses();
+  if (name === 'assignments') renderAssignments();
   if (name === 'users') renderUsers();
   // Đóng mobile sidebar (kèm backdrop)
   document.querySelector('.sidebar').classList.remove('open');
@@ -124,31 +173,43 @@ function showView(name, navItem) {
    DASHBOARD
    ════════════════════════════════════════════ */
 function renderDashboard() {
+  refreshSidebarCounts();
   const cards = [
-    { ic: 'blue', svg: I.book, lbl: 'Từ vựng', go: "showView('vocab')" },
-    { ic: 'indigo', svg: I.layers, lbl: 'Thẻ nhớ', go: "showView('flashcards')" },
-    { ic: 'cyan', svg: I.chat, lbl: 'Hội thoại', go: "showView('dialogs')" },
-    { ic: 'pink', svg: I.quiz, lbl: 'Trắc nghiệm', go: "showQuizType('mc')" },
-    { ic: 'amber', svg: I.pen, lbl: 'Điền từ', go: "showQuizType('fill')" },
-    { ic: 'orange', svg: I.shuffle, lbl: 'Sắp xếp', go: "showQuizType('sort')" },
-    { ic: 'teal', svg: I.link, lbl: 'Nối câu', go: "showQuizType('match')" },
-    { ic: 'green', svg: I.dashboard, lbl: 'Khởi động', go: "showView('warmup')" },
-    { ic: 'rose', svg: I.chat, lbl: 'Luyện nói', go: "showView('convo')" },
-    { ic: 'purple', svg: I.grammar, lbl: 'Ngữ pháp', go: "showView('grammar')" },
+    { ic: 'blue', svg: I.book, val: Store.list('vocab').length, lbl: 'Từ vựng', go: "showView('vocab')" },
+    { ic: 'blue', svg: I.layers, val: Store.list('vocab').length, lbl: 'Thẻ nhớ', go: "showView('flashcards')" },
+    { ic: 'blue', svg: I.chat, val: Store.list('dialogs').length, lbl: 'Hội thoại', go: "showView('dialogs')" },
+    { ic: 'blue', svg: I.grammar, val: Store.list('grammar').length, lbl: 'Ngữ pháp', go: "showView('grammar')" },
+    { ic: 'blue', svg: I.dashboard, val: Store.list('warmup').length, lbl: 'Khởi động', go: "showView('warmup')" },
+    { ic: 'indigo', svg: I.quiz, val: Store.list('mc').length, lbl: 'Trắc nghiệm', go: "showQuizType('mc')" },
+    { ic: 'indigo', svg: I.pen, val: Store.list('fill').length, lbl: 'Điền từ', go: "showQuizType('fill')" },
+    { ic: 'indigo', svg: I.shuffle, val: Store.list('sort').length, lbl: 'Sắp xếp', go: "showQuizType('sort')" },
+    { ic: 'indigo', svg: I.link, val: Store.list('match').length, lbl: 'Nối câu', go: "showQuizType('match')" },
+    { ic: 'indigo', svg: I.chat, val: Store.list('convo').length, lbl: 'Luyện nói', go: "showView('convo')" },
   ];
+  // Thẻ lớp học/giao bài — chỉ có ở chế độ Supabase
+  if (Store.MODE === 'supabase') {
+    cards.unshift(
+      { ic: 'amber', svg: I.users, val: (Store.classes || []).length, lbl: 'Lớp học', go: "showView('classes')" },
+      { ic: 'amber', svg: I.clock, val: (Store.assignments || []).length, lbl: 'Giao bài', go: "showView('assignments')" }
+    );
+  }
   document.getElementById('stats-grid').innerHTML = cards.map(c => `
     <button class="stat-card shortcut" onclick="${c.go}">
       <div class="stat-ic ${c.ic}">${c.svg}</div>
-      <div class="stat-lbl">${c.lbl}</div>
+      <div class="stat-meta">
+        <div class="stat-val">${c.val}</div>
+        <div class="stat-lbl">${c.lbl}</div>
+      </div>
     </button>`).join('');
 
   // Quick actions
   const qa = document.getElementById('quick-actions');
   if (qa) qa.innerHTML = `
-    <button class="btn btn-primary" onclick="showView('vocab',document.querySelector('.nav-item[data-title=\"Từ vựng\"]'))">${I.plus} Thêm từ vựng</button>
-    <button class="btn" onclick="showView('dialogs',document.querySelector('.nav-item[data-title=\"Hội thoại\"]'))">${I.plus} Thêm hội thoại</button>
-    <button class="btn" onclick="showView('quiz',document.querySelector('.nav-item[data-title=\"Bài tập\"]'))">${I.plus} Thêm bài tập</button>
-    <button class="btn" onclick="showView('grammar',document.querySelector('.nav-item[data-title=\"Ngữ pháp\"]'))">${I.plus} Thêm ngữ pháp</button>`;
+    <button class="btn btn-primary" onclick="showView('vocab');openVocabForm()">${I.plus} Thêm từ vựng</button>
+    <button class="btn" onclick="showView('dialogs');openDialogForm()">${I.plus} Thêm hội thoại</button>
+    <button class="btn" onclick="showQuizType('mc')">${I.plus} Thêm bài tập</button>
+    <button class="btn" onclick="showView('grammar');openGrammarForm()">${I.plus} Thêm ngữ pháp</button>
+    <button class="btn" onclick="openAiModal()">${I.sparkles} Sinh bài bằng AI</button>`;
 }
 
 /* ════════════════════════════════════════════
@@ -187,11 +248,12 @@ function renderVocab() {
     <tr>
       <td class="col-num">#${v.n}</td>
       <td class="col-em">${v.em || ''}</td>
-      <td><div class="col-zh">${v.zh}</div><div class="col-py">${v.py}</div></td>
-      <td class="col-vn">${v.vn}</td>
-      <td><span class="tag ${posClass(v.pos)}">${v.pos}</span></td>
-      <td><span class="tag tag-blue">Bài ${v.lesson}</span></td>
+      <td><div class="col-zh">${escapeHtml(v.zh)}</div><div class="col-py">${escapeHtml(v.py)}</div></td>
+      <td class="col-vn">${escapeHtml(v.vn)}</td>
+      <td><span class="tag ${posClass(v.pos)}">${escapeHtml(v.pos)}</span></td>
+      <td><span class="tag tag-blue">Nhóm ${v.lesson}</span></td>
       <td class="col-actions">
+        <button class="row-btn speak" title="Nghe thử phát âm" data-t="${escapeAttr(v.zh || '')}" onclick="adminSpeak(this.dataset.t, this)">${I.volume}</button>
         <button class="row-btn" title="Sửa" onclick="openVocabForm(${v.n})">${I.edit}</button>
         <button class="row-btn danger" title="Xóa" onclick="deleteVocab(${v.n})">${I.trash}</button>
       </td>
@@ -362,6 +424,7 @@ function renderFlashcards() {
         ${(() => { const exs = getExamples(v); return exs.length ? `<div class="flash-ex">${exs.map(e => escapeHtml(e.zh || '') + (e.vn ? ' — ' + escapeHtml(e.vn) : '')).join('<br>')}</div>` : ''; })()}
       </div>
       <div class="flash-actions">
+        <button class="row-btn speak" title="Nghe thử phát âm" data-t="${escapeAttr(v.zh || '')}" onclick="adminSpeak(this.dataset.t, this)">${I.volume}</button>
         <button class="row-btn" title="Sửa từ này" onclick="openVocabForm(${v.n})">${I.edit}</button>
       </div>
     </div>`).join('')}</div>`;
@@ -392,7 +455,7 @@ function renderDialogs() {
       <div class="table-wrap">
         <div class="table-scroll">
           <table class="data-table">
-            <thead><tr><th>STT</th><th>Nhân vật</th><th>Tiếng Trung</th><th>Phiên âm</th><th>Tiếng Việt</th></tr></thead>
+            <thead><tr><th>STT</th><th>Nhân vật</th><th>Tiếng Trung</th><th>Phiên âm</th><th>Tiếng Việt</th><th style="text-align:right;">Nghe</th></tr></thead>
             <tbody>
               ${d.lines.map((l, i) => `
                 <tr>
@@ -401,6 +464,7 @@ function renderDialogs() {
                   <td class="col-zh">${escapeHtml(l.zh)}</td>
                   <td class="col-py">${escapeHtml(l.py)}</td>
                   <td class="col-vn">${escapeHtml(l.vn)}</td>
+                  <td class="col-actions"><button class="row-btn speak" title="Nghe thử câu này" data-t="${escapeAttr(l.zh || '')}" onclick="adminSpeak(this.dataset.t, this)">${I.volume}</button></td>
                 </tr>`).join('')}
             </tbody>
           </table>
@@ -1176,23 +1240,34 @@ function renderLessons() {
       <button class="btn btn-primary" onclick="openLessonForm(null)">${I.plus} Thêm bài học</button>
     </div>
     <div class="lesson-grid">
-      ${lessons.map(l => `
+      ${lessons.map(l => {
+        const cntOf = k => (Store.data && Array.isArray(Store.data[k])) ? Store.data[k].filter(x => String(x.lessonId) === String(l.id)).length : 0;
+        const vCnt = cntOf('vocab'), dCnt = cntOf('dialogs'), gCnt = cntOf('grammar');
+        const exCnt = ['warmup','fill','sort','match','mc','convo'].reduce((s, k) => s + cntOf(k), 0);
+        return `
         <div class="panel lesson-card ${Store.currentLessonId === l.id ? 'lesson-card-active' : ''}">
           <div class="lesson-card-head">
-            <span class="tag tag-amber">${escapeHtml(l.badge || ('Bài ' + l.num))}</span>
+            <div class="lesson-card-badges">
+              <span class="tag tag-amber">${escapeHtml(l.badge || ('Bài ' + l.num))}</span>
+              ${l.hsk_level ? `<span class="tag" title="Trình độ HSK">HSK ${l.hsk_level}</span>` : ''}
+              ${l.status ? `<span class="tag ${l.status === 'published' ? 'tag-green' : 'tag-gray'}" title="Trạng thái">${l.status === 'published' ? '✓ Đăng tải' : 'Nháp'}</span>` : ''}
+              ${l.visibility && l.visibility !== 'private' ? `<span class="tag ${l.visibility === 'public' ? 'tag-blue' : 'tag-purple'}" title="Mức chia sẻ">${l.visibility === 'public' ? 'Thư viện chung' : 'Trong trung tâm'}</span>` : ''}
+            </div>
             <div class="page-actions" style="gap:4px;">
-              <button class="btn btn-sm btn-ghost" title="Chọn để quản lý nội dung" onclick="selectLesson('${l.id}')">${I.target} Chọn</button>
-              <button class="btn btn-sm btn-ghost" onclick="openLessonForm('${l.id}')">${I.edit}</button>
-              <button class="btn btn-sm btn-ghost" title="Xóa bài" onclick="deleteLesson('${l.id}', '${escapeAttr(l.badge || l.zh || '')}')">${I.trash}</button>
+              <button class="btn btn-sm ${Store.currentLessonId === l.id ? 'btn-primary' : 'btn-ghost'}" title="Chọn để quản lý nội dung" onclick="selectLesson('${l.id}')">${Store.currentLessonId === l.id ? 'Đang chọn' : 'Chọn'}</button>
+              <button class="row-btn speak" title="Nghe tiêu đề" data-t="${escapeAttr(l.zh || '')}" onclick="adminSpeak(this.dataset.t, this)">${I.volume}</button>
+              <button class="row-btn" title="Xem như học viên" onclick="previewLesson('${l.id}')">${I.search}</button>
+              <button class="row-btn" title="Sửa bài" onclick="openLessonForm('${l.id}')">${I.edit}</button>
+              <button class="row-btn danger" title="Xóa bài" onclick="deleteLesson('${l.id}', '${escapeAttr(l.badge || l.zh || '')}')">${I.trash}</button>
             </div>
           </div>
-          <div class="col-zh" style="font-size:1.6rem;margin:6px 0 2px;">${escapeHtml(l.zh || '')}</div>
+          <div class="col-zh" style="font-size:1.55rem;margin:10px 0 2px;">${escapeHtml(l.zh || '')}</div>
           <div class="col-py">${escapeHtml(l.py || '')}</div>
           <div class="col-vn" style="margin-top:2px;">${escapeHtml(l.vn || '')}</div>
           ${l.chips && l.chips.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">${l.chips.map(c => `<span class="tag tag-blue">${escapeHtml(c.text || '')}</span>`).join('')}</div>` : ''}
-          <div class="cell-muted" style="margin-top:10px;font-size:.82rem;">id: ${escapeHtml(l.id || '')}</div>
-        </div>
-      `).join('')}
+          <div class="cell-muted" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:.82rem;">${vCnt} từ mới · ${dCnt} hội thoại · ${gCnt} ngữ pháp · ${exCnt} bài tập</div>
+        </div>`;
+      }).join('')}
     </div>`;
 }
 
@@ -1200,18 +1275,20 @@ function renderLessons() {
 function selectLesson(id) {
   Store.setCurrentLesson(id);
   refreshLessonSelector();
-  renderLessons();
-  toast('Đã chọn bài', 'Các mục nội dung sẽ lọc theo bài này.', 'success');
+  refreshAll();
+  toast('Đã chọn bài', 'Các mục nội dung đã cập nhật theo bài này.', 'success');
 }
 
 // Cập nhật dropdown chọn bài ở topbar
 function refreshLessonSelector() {
   const sel = document.getElementById('topbar-lesson-select');
-  if (!sel) return;
-  const lessons = Store.listLessons();
-  sel.innerHTML = lessons.map(l =>
-    `<option value="${l.id}" ${Store.currentLessonId === l.id ? 'selected' : ''}>${escapeHtml(l.badge || ('Bài ' + l.num))} · ${escapeHtml(l.zh || '')}</option>`
-  ).join('');
+  if (sel) {
+    const lessons = Store.listLessons();
+    sel.innerHTML = lessons.map(l =>
+      `<option value="${l.id}" ${Store.currentLessonId === l.id ? 'selected' : ''}>${escapeHtml(l.badge || ('Bài ' + l.num))} · ${escapeHtml(l.zh || '')}</option>`
+    ).join('');
+  }
+  refreshSidebarCounts();
 }
 
 // Khi đổi bài ở dropdown topbar
@@ -1235,6 +1312,9 @@ function openLessonForm(id) {
   f.zh.value = lessonFormBuf.zh;
   f.py.value = lessonFormBuf.py;
   f.vn.value = lessonFormBuf.vn;
+  if (f.hsk) f.hsk.value = l ? (l.hsk_level || 1) : 1;
+  if (f.status) f.status.value = l ? (l.status || 'draft') : 'draft';
+  if (f.visibility) f.visibility.value = l ? (l.visibility || 'private') : 'private';
   document.getElementById('lesson-modal-title').textContent = l ? 'Sửa bài học' : 'Thêm bài học';
   renderLessonChips();
   openModal('lesson-modal');
@@ -1275,6 +1355,9 @@ async function submitLessonForm(e) {
     vn: f.vn.value.trim(),
     chips,
   };
+  if (f.hsk) patch.hsk_level = Number(f.hsk.value) || 1;
+  if (f.status) patch.status = f.status.value;
+  if (f.visibility) patch.visibility = f.visibility.value;
   if (!patch.zh) { toast('Thiếu chữ Hán', 'Nhập ít nhất chữ Hán tiêu đề.', 'error'); return; }
   if (lessonEditing && lessonEditing.id) {
     await Store.updateLesson(lessonEditing.id, patch);
@@ -1291,6 +1374,11 @@ async function submitLessonForm(e) {
   closeModal('lesson-modal');
   refreshLessonSelector();
   renderLessons();
+}
+
+/** Mở bài này trên web học (tab mới) — link share ?lesson=ID */
+function previewLesson(id) {
+  window.open(WEB_BASE + '?lesson=' + encodeURIComponent(id), '_blank');
 }
 
 async function deleteLesson(id, label) {
@@ -1314,6 +1402,208 @@ async function deleteLesson(id, label) {
   refreshLessonSelector();
   renderLessons();
   toast('Đã xóa', childCount > 0 ? `Đã xóa bài + ${childCount} mục nội dung.` : 'Đã xóa bài học.', 'success');
+}
+
+/* ════════════════════════════════════════════
+   CLASSES (Lớp học) — chỉ ở chế độ Supabase
+   ════════════════════════════════════════════ */
+function renderClasses() {
+  const wrap = document.getElementById('classes-wrap');
+  if (Store.MODE !== 'supabase') {
+    wrap.innerHTML = `<div class="empty">${I.info}<h3>Cần chế độ Supabase</h3><p>Điền <strong>SUPABASE_URL</strong> + <strong>SUPABASE_ANON_KEY</strong> trong <code>js/config.js</code> để dùng lớp học, giao bài.</p></div>`;
+    return;
+  }
+  const list = Store.classes || [];
+  if (!list.length) {
+    wrap.innerHTML = `<div class="empty">${I.empty}<h3>Chưa có lớp học nào</h3><p>Tạo lớp và chia sẻ mã lớp cho học viên.</p><button class="btn btn-primary" onclick="openClassForm()">${I.plus} Tạo lớp học</button></div>`;
+    return;
+  }
+  wrap.innerHTML = list.map(c => {
+    const members = c.enrollments || [];
+    return `<div class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">${escapeHtml(c.name || '')}</div>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap;">
+            <span class="tag tag-amber" style="font-size:1rem;letter-spacing:2px;">${escapeHtml(c.code || '')}</span>
+            <button class="btn btn-sm btn-ghost" onclick="copyClassCode('${escapeAttr(c.code || '')}')">${I.download} Copy mã lớp</button>
+            <span class="cell-muted">${members.length} học viên</span>
+          </div>
+        </div>
+        <div class="page-actions">
+          <button class="row-btn danger" title="Xóa lớp" onclick="deleteClass('${c.id}','${escapeAttr(c.name || '')}')">${I.trash}</button>
+        </div>
+      </div>
+      ${members.length ? `
+      <div class="table-wrap"><div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>Học viên</th><th>Email</th><th>Tham gia</th><th></th></tr></thead>
+          <tbody>
+            ${members.map(m => `
+              <tr>
+                <td><div style="font-weight:600;">${escapeHtml((m.profiles && m.profiles.full_name) || '(không tên)')}</div></td>
+                <td class="cell-muted">${escapeHtml((m.profiles && m.profiles.email) || '')}</td>
+                <td class="cell-muted">${m.joined_at ? new Date(m.joined_at).toLocaleDateString('vi-VN') : ''}</td>
+                <td style="text-align:right;">
+                  <button class="row-btn danger" title="Cho khỏi lớp" onclick="removeStudentFromClass('${c.id}','${m.student_id || (m.profiles && m.profiles.id) || ''}','${escapeAttr((m.profiles && m.profiles.full_name) || '')}')">${I.x}</button>
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div></div>` : `<div class="cell-muted" style="padding:12px 18px;">Chưa có học viên — gửi mã <strong>${escapeHtml(c.code || '')}</strong> cho học viên, họ nhập tại web học.</div>`}
+    </div>`;
+  }).join('');
+}
+
+function openClassForm() {
+  const f = document.getElementById('class-form');
+  f.reset();
+  document.getElementById('class-modal-title').textContent = 'Tạo lớp học';
+  openModal('class-modal');
+}
+
+async function submitClassForm(e) {
+  e.preventDefault();
+  const name = e.target.name.value.trim();
+  if (!name) { toast('Thiếu tên lớp', 'Nhập tên lớp học.', 'error'); return; }
+  try {
+    const c = await Store.addClass(name);
+    closeModal('class-modal');
+    renderClasses();
+    toast('Đã tạo lớp', `Mã lớp: ${c.code} — gửi cho học viên để tham gia.`, 'success');
+  } catch (err) {
+    toast('Lỗi tạo lớp', err.message, 'error');
+  }
+}
+
+async function deleteClass(id, label) {
+  const ok = await confirmDialog({ title: 'Xóa lớp học?', msg: 'Lớp và các bài đã giao cho lớp này sẽ bị xóa.', target: label });
+  if (!ok) return;
+  try { await Store.deleteClass(id); toast('Đã xóa lớp', label, 'success'); renderClasses(); }
+  catch (err) { toast('Lỗi', err.message, 'error'); }
+}
+
+async function removeStudentFromClass(classId, studentId, label) {
+  const ok = await confirmDialog({ title: 'Cho học viên khỏi lớp?', msg: 'Học viên sẽ không thấy bài được giao của lớp này.', target: label });
+  if (!ok) return;
+  try { await Store.removeStudent(classId, studentId); renderClasses(); }
+  catch (err) { toast('Lỗi', err.message, 'error'); }
+}
+
+function copyClassCode(code) {
+  const done = () => toast('Đã copy', 'Mã lớp: ' + code, 'success');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(code).then(done).catch(() => {
+      prompt('Copy mã lớp:', code);
+    });
+  } else prompt('Copy mã lớp:', code);
+}
+
+/* ════════════════════════════════════════════
+   ASSIGNMENTS (Giao bài) — chỉ ở chế độ Supabase
+   ════════════════════════════════════════════ */
+function fmtDue(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function renderAssignments() {
+  const wrap = document.getElementById('assignments-wrap');
+  if (Store.MODE !== 'supabase') {
+    wrap.innerHTML = `<div class="empty">${I.info}<h3>Cần chế độ Supabase</h3><p>Điền <strong>SUPABASE_URL</strong> + <strong>SUPABASE_ANON_KEY</strong> trong <code>js/config.js</code> để dùng giao bài.</p></div>`;
+    return;
+  }
+  const list = Store.assignments || [];
+  if (!list.length) {
+    wrap.innerHTML = `<div class="empty">${I.empty}<h3>Chưa giao bài nào</h3><p>Chọn lớp + bài học, đặt hạn chót — học viên làm trên web học.</p><button class="btn btn-primary" onclick="openAssignForm()">${I.plus} Giao bài mới</button></div>`;
+    return;
+  }
+  wrap.innerHTML = list.map(a => {
+    const cls = (Store.classes || []).find(c => String(c.id) === String(a.class_id));
+    const total = cls ? (cls.enrollments || []).length : 0;
+    const subs = a.submissions || [];
+    const done = subs.filter(s => s.status === 'submitted').length;
+    const overdue = a.due_at && new Date(a.due_at) < new Date();
+    return `<div class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">${escapeHtml((a.classes && a.classes.name) || '?')} — Bài ${(a.lessons && a.lessons.num) || '?'} ${escapeHtml((a.lessons && a.lessons.title_zh) || '')}</div>
+          <div style="display:flex;gap:10px;margin-top:6px;flex-wrap:wrap;">
+            <span class="tag ${overdue ? 'tag-gray' : 'tag-blue'}">Hạn: ${fmtDue(a.due_at)}</span>
+            <span class="tag ${done === total && total > 0 ? 'tag-green' : 'tag-amber'}">Nộp ${done}/${total}</span>
+          </div>
+        </div>
+        <div class="page-actions">
+          <button class="row-btn danger" title="Hủy giao bài" onclick="deleteAssignment('${a.id}')">${I.trash}</button>
+        </div>
+      </div>
+      ${subs.length ? `
+      <div class="table-wrap"><div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>Học viên</th><th>Trạng thái</th><th>Nộp lúc</th><th>Điểm</th></tr></thead>
+          <tbody>
+            ${subs.map(s => `
+              <tr>
+                <td><div style="font-weight:600;">${escapeHtml((s.profiles && s.profiles.full_name) || '(không tên)')}</div></td>
+                <td><span class="tag ${s.status === 'submitted' ? 'tag-green' : 'tag-gray'}">${s.status === 'submitted' ? '✓ Đã nộp' : 'Đang làm'}</span></td>
+                <td class="cell-muted">${s.submitted_at ? fmtDue(s.submitted_at) : '—'}</td>
+                <td>
+                  <input class="input" style="width:80px;padding:6px 8px;" type="number" min="0" max="10"
+                         value="${s.score == null ? '' : s.score}"
+                         onchange="saveScore('${a.id}','${s.student_id || (s.profiles && s.profiles.id) || ''}', this.value, this)"
+                         title="Điểm (0–10) — Enter hoặc rời ô để lưu">
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div></div>` : `<div class="cell-muted" style="padding:12px 18px;">Chưa có ai nộp bài.</div>`}
+    </div>`;
+  }).join('');
+}
+
+function openAssignForm() {
+  if (!(Store.classes || []).length) { toast('Chưa có lớp học', 'Tạo lớp học trước khi giao bài.', 'warning'); showView('classes'); return; }
+  const lessons = Store.listLessons().filter(l => l.status !== 'draft');
+  if (!lessons.length) { toast('Chưa có bài sẵn sàng', 'Đăng tải (published) ít nhất một bài học trước khi giao.', 'warning'); return; }
+  const f = document.getElementById('assignment-form');
+  f.reset();
+  f.class_id.innerHTML = (Store.classes || []).map(c =>
+    `<option value="${c.id}">${escapeHtml(c.name || '')} (${escapeHtml(c.code || '')})</option>`).join('');
+  f.lesson_id.innerHTML = lessons.map(l =>
+    `<option value="${l.id}">${escapeHtml(l.badge || ('Bài ' + l.num))} · ${escapeHtml(l.zh || '')}</option>`).join('');
+  document.getElementById('assignment-modal-title').textContent = 'Giao bài mới';
+  openModal('assignment-modal');
+}
+
+async function submitAssignForm(e) {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    await Store.addAssignment(f.class_id.value, f.lesson_id.value, f.due_at.value || null);
+    closeModal('assignment-modal');
+    renderAssignments();
+    toast('Đã giao bài', 'Học viên trong lớp sẽ thấy bài này trên web học.', 'success');
+  } catch (err) {
+    toast('Lỗi giao bài', err.message, 'error');
+  }
+}
+
+async function deleteAssignment(id) {
+  const ok = await confirmDialog({ title: 'Hủy giao bài?', msg: 'Bài nộp của học viên cho lần giao này cũng sẽ bị xóa.' });
+  if (!ok) return;
+  try { await Store.deleteAssignment(id); renderAssignments(); }
+  catch (err) { toast('Lỗi', err.message, 'error'); }
+}
+
+async function saveScore(assignmentId, studentId, value, inputEl) {
+  try {
+    await Store.setScore(assignmentId, studentId, value);
+    if (inputEl) { inputEl.style.borderColor = 'var(--success, #16a34a)'; setTimeout(() => { inputEl.style.borderColor = ''; }, 800); }
+    toast('Đã lưu điểm', value === '' ? 'Đã xóa điểm.' : 'Điểm: ' + value, 'success');
+  } catch (err) {
+    toast('Lỗi lưu điểm', err.message, 'error');
+  }
 }
 
 /* ─── Helpers ─── */
@@ -1501,13 +1791,16 @@ async function saveAiLesson() {
   if (saveBtn) { saveBtn.disabled = true; saveBtn.dataset.orig = saveBtn.innerHTML; saveBtn.innerHTML = I.clock + ' Đang lưu...'; }
 
   try {
-    // 1) Tạo lesson mới từ metadata Gemini đề xuất (zh/py/vn/chips).
-    //    Store.addLesson tự tăng num + POST /api/lessons.
+    // 1) Tạo lesson mới từ metadata Gemini đề xuất (zh/py/vn/chips/hsk).
+    //    Store.addLesson tự tăng num + lưu Supabase.
     let lessonMeta = aiLessonData.lesson || {};
     // Bảo vệ: đảm bảo có tên zh (nếu AI thiếu thì dùng placeholder)
     if (!lessonMeta.zh) lessonMeta.zh = '(Bài AI)';
     // Chips phải là mảng object {icon,text} — dọn nếu sai
     if (!Array.isArray(lessonMeta.chips)) lessonMeta.chips = [];
+    // Phân tầng HSK: lấy từ select của modal AI (1-6), mặc định 1
+    const aiLevelSel = document.getElementById('ai-level');
+    if (aiLevelSel) lessonMeta.hsk_level = Number(aiLevelSel.value) || 1;
 
     const created = await Store.addLesson(lessonMeta);
     if (!created || !created.id) {
@@ -1526,7 +1819,7 @@ async function saveAiLesson() {
       const arr = Array.isArray(aiLessonData[k]) ? aiLessonData[k] : [];
       for (const item of arr) {
         try {
-          Store.add(k, Object.assign({}, item, { lessonId }));
+          await Store.add(k, Object.assign({}, item, { lessonId })); // await — bắt buộc ở chế độ Supabase
           total++;
         } catch (e) {
           console.warn('[saveAiLesson] add fail', k, e);
@@ -1553,6 +1846,13 @@ async function saveAiLesson() {
 
 /* ─── Import / Export / Reset ─── */
 async function exportData() {
+  // Chế độ Supabase: xuất từ cache vừa load (một query là mới nhất)
+  if (Store.MODE === 'supabase') {
+    try { await Store.init(); } catch (_) {}
+    _downloadJs(Store.exportJs());
+    toast('Đã xuất file', 'data.js từ Supabase — dùng cho web học nếu chưa chuyển hẳn sang Supabase.', 'success');
+    return;
+  }
   // Nếu online: tải trực tiếp data.js từ server (luôn mới nhất)
   if (Store.online) {
     try {
@@ -1589,10 +1889,11 @@ function triggerImport(input) {
   reader.onload = async e => {
     try {
       const code = e.target.result;
-      const fn = new Function(code + '; return {vocabData,wuData,dialogData,fillData,sortData,matchData,mcData,convoData};');
+      const fn = new Function(code + '; return {lessonsData,vocabData,wuData,dialogData,fillData,sortData,matchData,mcData,convoData,grammarData};');
       const result = fn();
-      // Push toàn bộ lên server (nếu online)
+      // Push toàn bộ lên server (Supabase hoặc API)
       await Store.importAll({
+        lessons: result.lessonsData || [],
         vocab: result.vocabData || [],
         warmup: result.wuData || [],
         dialogs: result.dialogData || [],
@@ -1601,6 +1902,7 @@ function triggerImport(input) {
         match: result.matchData || [],
         mc: result.mcData || [],
         convo: result.convoData || [],
+        grammar: result.grammarData || [],
       });
       toast('Đã nhập dữ liệu', 'Dữ liệu đã được tải lên server.', 'success');
       refreshAll();
@@ -1625,6 +1927,7 @@ async function resetAll() {
 }
 
 function refreshAll() {
+  refreshSidebarCounts();
   const activeView = document.querySelector('.view.active');
   if (!activeView) return;
   const id = activeView.id.replace('view-', '');
@@ -1637,6 +1940,8 @@ function refreshAll() {
   if (id === 'convo') renderConvo();
   if (id === 'grammar') renderGrammar();
   if (id === 'lessons') renderLessons();
+  if (id === 'classes') renderClasses();
+  if (id === 'assignments') renderAssignments();
   if (id === 'users') renderUsers();
 }
 
@@ -1727,7 +2032,46 @@ function updateLoginUI() {
    ════════════════════════════════════════════ */
 async function renderUsers() {
   const wrap = document.getElementById('users-wrap');
+  const addBtnArea = document.querySelector('#view-users .page-actions');
+  const notePanel = document.querySelector('#view-users .panel');
   const cur = Auth.getUser();
+
+  // Chế độ Supabase: liệt kê thành viên các trung tâm của tôi + đổi mật khẩu của mình
+  if (Store.MODE === 'supabase') {
+    if (addBtnArea) addBtnArea.style.display = 'none';
+    if (notePanel) notePanel.innerHTML = `<div class="panel-title" style="margin-bottom:4px;">ℹ️ Chế độ Supabase</div>
+      <span style="font-size:.88rem;color:var(--foreground-2);">Tài khoản tự đăng ký trên web học. Trang này hiển thị thành viên trong các trung tâm của bạn. Bạn có thể <a href="#" onclick="openUserPwForm('${cur ? cur.id : ''}','${escapeAttr(cur ? cur.username : 'bạn')}');return false;" style="color:var(--primary);">đổi mật khẩu của chính mình</a>.</span>`;
+    if (!cur) { wrap.innerHTML = ''; return; }
+    wrap.innerHTML = '<div class="cell-muted">Đang tải thành viên...</div>';
+    try {
+      const users = await Auth.listUsers();
+      document.getElementById('users-count').textContent = users.length + ' thành viên';
+      if (!users.length) {
+        wrap.innerHTML = `<div class="empty">${I.empty}<h3>Chưa có thành viên</h3><p>Học viên tham gia bằng mã lớp sẽ xuất hiện ở đây.</p></div>`;
+        return;
+      }
+      const roleTag = (r) => r === 'owner' ? '<span class="tag tag-amber">Chủ workspace</span>'
+        : r === 'teacher' ? '<span class="tag tag-blue">Giáo viên</span>'
+        : '<span class="tag tag-green">Học viên</span>';
+      wrap.innerHTML = users.map(u => `
+        <div class="panel" style="padding:14px 18px;">
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+            <div style="flex:1;min-width:160px;">
+              <div style="font-weight:600;">${escapeHtml(u.username)}</div>
+              <div class="cell-muted" style="font-size:.8rem;">${escapeHtml(u.email || '')}${u.centerName ? ' · ' + escapeHtml(u.centerName) : ''}</div>
+            </div>
+            ${roleTag(u.role)}
+            <span class="cell-muted" style="font-size:.8rem;">${u.createdAt ? new Date(u.createdAt).toLocaleDateString('vi-VN') : ''}</span>
+          </div>
+        </div>`).join('');
+    } catch (e) {
+      wrap.innerHTML = `<div class="empty">${I.alert}<h3>Lỗi tải danh sách</h3><p>${escapeHtml(e.message)}</p></div>`;
+    }
+    return;
+  }
+
+  // Chế độ API cũ
+  if (addBtnArea) addBtnArea.style.display = '';
   if (!cur || cur.role !== 'admin') {
     wrap.innerHTML = `<div class="empty">${I.alert}<h3>Cần quyền admin</h3><p>Bạn không có quyền quản lý tài khoản.</p></div>`;
     return;
@@ -1817,6 +2161,10 @@ async function initApp() {
   main.textContent = 'Đang tải dữ liệu từ server...';
 
   await Store.init(); // GET công khai, không cần token
+  // Lớp học + giao bài (chỉ có ở chế độ Supabase)
+  if (Store.MODE === 'supabase' && typeof Store.loadTeaching === 'function') {
+    await Store.loadTeaching();
+  }
   updateApiBadge();
   refreshLessonSelector();
   renderDashboard();
@@ -1840,6 +2188,10 @@ function bindAppEvents() {
   document.getElementById('convo-form').addEventListener('submit', submitConvoForm);
   document.getElementById('grammar-form').addEventListener('submit', submitGrammarForm);
   document.getElementById('lesson-form').addEventListener('submit', submitLessonForm);
+  const cf = document.getElementById('class-form');
+  if (cf) cf.addEventListener('submit', submitClassForm);
+  const af = document.getElementById('assignment-form');
+  if (af) af.addEventListener('submit', submitAssignForm);
   document.getElementById('user-form').addEventListener('submit', submitUserForm);
   document.getElementById('userpw-form').addEventListener('submit', submitUserPwForm);
   document.getElementById('login-form').addEventListener('submit', handleLogin);
@@ -1902,7 +2254,7 @@ function updateApiBadge() {
   if (Store.online) {
     badge.style.background = '#dcfce7';
     badge.style.color = '#16a34a';
-    badge.innerHTML = '<span style="width:8px;height:8px;border-radius:50%;background:#16a34a;display:inline-block;"></span> API Online';
+    badge.innerHTML = '<span style="width:8px;height:8px;border-radius:50%;background:#16a34a;display:inline-block;"></span> ' + (Store.MODE === 'supabase' ? 'Supabase' : 'API Online');
   } else {
     badge.style.background = '#fee2e2';
     badge.style.color = '#dc2626';

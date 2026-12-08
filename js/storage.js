@@ -23,13 +23,22 @@ const LESSON_LINKED = ['vocab', 'warmup', 'dialogs', 'fill', 'sort', 'match', 'm
 /** Lấy token đăng nhập từ localStorage (nếu có) */
 function getAuthToken() { return localStorage.getItem('admin_token') || ''; }
 
+/** Token cho API Express: ở chế độ Supabase là JWT của phiên đang đăng nhập. */
+async function resolveApiToken() {
+  if (window.Auth && window.Auth.MODE === 'supabase'
+      && typeof window.Auth.getAccessToken === 'function') {
+    try { return await window.Auth.getAccessToken(); } catch (_) { return ''; }
+  }
+  return getAuthToken();
+}
+
 /** Fetch helper với xử lý lỗi + tự đính kèm Authorization header */
 async function api(path, opts = {}) {
   const url = API_BASE + path;
   // Merge headers: mặc định Content-Type, thêm Authorization nếu có token.
   // CHÚ Ý: nếu body là FormData (upload file) → KHÔNG set Content-Type cứng,
   // để browser tự thêm boundary đúng cho multipart/form-data.
-  const token = getAuthToken();
+  const token = await resolveApiToken();
   const isFormData = typeof FormData !== 'undefined' && opts.body instanceof FormData;
   const headers = Object.assign(
     isFormData ? {} : { 'Content-Type': 'application/json' },
@@ -53,7 +62,9 @@ async function api(path, opts = {}) {
 /* ════════════════════════════════════════════
    AUTH — quản lý đăng nhập / phiên / user
    ════════════════════════════════════════════ */
-const Auth = {
+/* Auth & Store khai báo bằng `var` để supabase-store.js có thể
+   thay thế khi đã cấu hình Supabase (xem js/supabase-store.js). */
+var Auth = {
   TOKEN_KEY: 'admin_token',
   USER_KEY: 'admin_user',
 
@@ -132,7 +143,7 @@ function seedFromLocal() {
   };
 }
 
-const Store = {
+var Store = {
   data: null,
   online: false,
   // Bài học đang chọn để quản lý nội dung (admin). Khởi tạo = bài đầu.

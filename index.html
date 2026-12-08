@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>HSK Admin · Quản lý nội dung bài học</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/admin.css?v=7">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/admin.css?v=8">
 </head>
 <body>
 
@@ -16,8 +16,8 @@
     <h2 class="login-title">HSK Admin</h2>
     <p class="login-sub">Đăng nhập để quản lý nội dung bài học</p>
     <div class="login-field">
-      <label for="login-username">Tên đăng nhập</label>
-      <input class="input" id="login-username" name="username" type="text" autocomplete="username" required>
+      <label for="login-username">Email</label>
+      <input class="input" id="login-username" name="username" type="email" autocomplete="username" required>
     </div>
     <div class="login-field">
       <label for="login-password">Mật khẩu</label>
@@ -35,7 +35,7 @@
     <div class="sidebar-head">
       <div class="sidebar-logo">
         <div class="logo-box">汉</div>
-        <div>HSK Admin<small>Quản lý bài 12</small></div>
+        <div>HSK Admin<small id="sidebar-lesson-sub">Quản lý nội dung</small></div>
       </div>
     </div>
     <nav class="sidebar-nav">
@@ -45,6 +45,12 @@
       </button>
       <button class="nav-item" data-title="Bài học" onclick="showView('lessons',this)">
         <span id="ic-lessons"></span> Bài học
+      </button>
+      <button class="nav-item" data-title="Lớp học" onclick="showView('classes',this)">
+        <span id="ic-classes"></span> Lớp học
+      </button>
+      <button class="nav-item" data-title="Giao bài" onclick="showView('assignments',this)">
+        <span id="ic-assign"></span> Giao bài
       </button>
       <div class="nav-label">Nội dung bài học</div>
       <button class="nav-item" data-title="Từ vựng" onclick="showView('vocab',this)">
@@ -87,7 +93,7 @@
       </button>
     </nav>
     <div class="sidebar-foot">
-      <a href="http://localhost:8000/index.html" target="_blank">↗ Mở web học (local)</a>
+      <a id="sidebar-web-link" href="http://127.0.0.1:8090/index.html" target="_blank">↗ Mở web học viên</a>
     </div>
   </aside>
 
@@ -132,13 +138,13 @@
 
         <div class="panel">
           <div class="panel-head">
-            <div class="panel-title">📖 Hướng dẫn sử dụng nhanh</div>
+            <div class="panel-title">Hướng dẫn nhanh</div>
           </div>
-          <div style="color:var(--foreground-2);font-size:.92rem;line-height:1.9;">
-            <div style="margin-bottom:10px;"><strong>1. Thêm/Sửa/Xóa nội dung:</strong> Chọn mục ở thanh bên trái (Từ vựng, Hội thoại, Bài tập). Bấm nút <span class="tag tag-blue">+ Thêm</span> màu xanh để tạo mới, hoặc biểu tượng <span class="tag tag-gray">✏️</span> để sửa.</div>
-            <div style="margin-bottom:10px;"><strong>2. Dữ liệu lưu ở đâu?</strong> Tự động lưu trong trình duyệt (localStorage). Lần sau mở lại vẫn còn nguyên.</div>
-            <div style="margin-bottom:10px;"><strong>3. Cập nhật lên web học:</strong> Bấm nút <span class="tag tag-blue">Xuất data.js</span> ở trên cùng 👆 — tải file về, chép đè vào <code style="background:var(--bg);padding:2px 6px;border-radius:4px;">js/data.js</code> của web chính.</div>
-            <div><strong>4. Nhập từ file cũ:</strong> Vào mục "Xuất / Nhập" để tải lên file data.js đã có sẵn.</div>
+          <div id="dashboard-guide" style="color:var(--foreground-2);font-size:.9rem;line-height:1.85;">
+            <div style="margin-bottom:8px;"><strong>1. Chọn bài học:</strong> Dùng ô chọn <strong>Bài</strong> ở thanh trên cùng hoặc vào mục <strong>Bài học</strong> để chuyển bài / tạo bài mới kèm trình độ HSK 1–6.</div>
+            <div style="margin-bottom:8px;"><strong>2. Soạn &amp; nghe thử:</strong> Thêm từ vựng, hội thoại, ngữ pháp, bài tập ở thanh bên trái — bấm nút loa cạnh từ/câu để kiểm tra phát âm tiếng Trung.</div>
+            <div style="margin-bottom:8px;"><strong>3. Đồng bộ tự động:</strong> Dữ liệu lưu trực tiếp trên Supabase; bài ở trạng thái <strong>Đăng tải</strong> hiện ngay cho học viên trên web học.</div>
+            <div><strong>4. Nhập / Xuất dự phòng:</strong> Dùng nút <strong>AI</strong> để sinh bài từ file/văn bản, hoặc mục <strong>Xuất / Nhập</strong> để sao lưu dạng <code>data.js</code>.</div>
           </div>
         </div>
       </section>
@@ -160,11 +166,11 @@
             <span id="ic-search"></span>
             <input id="vocab-filter" type="text" placeholder="Tìm theo chữ Hán, phiên âm, nghĩa..." aria-label="Tìm từ vựng">
           </div>
-          <select id="vocab-filter-lesson" class="filter-select" aria-label="Lọc theo bài">
-            <option value="">Tất cả bài</option>
-            <option value="1">Bài 1 · Thời tiết</option>
-            <option value="2">Bài 2 · Tuyết rơi</option>
-            <option value="3">Bài 3 · Khám bệnh</option>
+          <select id="vocab-filter-lesson" class="filter-select" aria-label="Lọc theo nhóm">
+            <option value="">Tất cả nhóm</option>
+            <option value="1">Nhóm 1</option>
+            <option value="2">Nhóm 2</option>
+            <option value="3">Nhóm 3</option>
           </select>
           <select id="vocab-filter-pos" class="filter-select" aria-label="Lọc theo từ loại">
             <option value="">Mọi từ loại</option>
@@ -291,6 +297,34 @@
         <div id="lessons-wrap"></div>
       </section>
 
+      <!-- ══ VIEW: CLASSES (Lớp học) ══ -->
+      <section id="view-classes" class="view">
+        <div class="page-head">
+          <div>
+            <div class="page-title">Lớp học</div>
+            <div class="page-sub">Tạo lớp và chia sẻ <strong>mã lớp</strong> cho học viên — học viên vào web học, đăng ký tài khoản rồi nhập mã để tham gia.</div>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-primary" onclick="openClassForm()"><span id="ic-plus-class"></span> Tạo lớp học</button>
+          </div>
+        </div>
+        <div id="classes-wrap"></div>
+      </section>
+
+      <!-- ══ VIEW: ASSIGNMENTS (Giao bài) ══ -->
+      <section id="view-assignments" class="view">
+        <div class="page-head">
+          <div>
+            <div class="page-title">Giao bài</div>
+            <div class="page-sub">Giao bài học cho lớp kèm hạn chót. Học viên làm trên web học — điểm hiện về đây.</div>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-primary" onclick="openAssignForm()"><span id="ic-plus-assign"></span> Giao bài mới</button>
+          </div>
+        </div>
+        <div id="assignments-wrap"></div>
+      </section>
+
       <!-- ══ VIEW: USERS (Tài khoản) ══ -->
       <section id="view-users" class="view">
         <div class="page-head">
@@ -357,7 +391,10 @@
       <div class="form-grid">
         <div class="form-field">
           <label>Chữ Hán <span class="req">*</span></label>
-          <input class="input" name="zh" placeholder="例: 雪" required>
+          <div class="input-with-btn">
+            <input class="input" name="zh" placeholder="例: 雪" required>
+            <button type="button" class="row-btn speak" title="Nghe thử phát âm" onclick="adminSpeak(this.previousElementSibling.value, this)" style="margin:0;flex-shrink:0;"><span id="ic-spk-v"></span></button>
+          </div>
         </div>
         <div class="form-field">
           <label>Phiên âm <span class="req">*</span></label>
@@ -376,11 +413,11 @@
           </select>
         </div>
         <div class="form-field">
-          <label>Bài học</label>
+          <label>Nhóm từ</label>
           <select class="select" name="lesson">
-            <option value="1">Bài 1 · Thời tiết</option>
-            <option value="2">Bài 2 · Tuyết rơi</option>
-            <option value="3">Bài 3 · Khám bệnh</option>
+            <option value="1">Nhóm 1</option>
+            <option value="2">Nhóm 2</option>
+            <option value="3">Nhóm 3</option>
           </select>
         </div>
         <div class="form-field full">
@@ -707,6 +744,32 @@
           <label>Tiếng Việt</label>
           <input class="input" name="vn" placeholder="Hôm qua tuyết rơi rồi">
         </div>
+        <div class="form-field">
+          <label>Trình độ HSK</label>
+          <select class="select" name="hsk">
+            <option value="1">HSK 1</option>
+            <option value="2">HSK 2</option>
+            <option value="3">HSK 3</option>
+            <option value="4">HSK 4</option>
+            <option value="5">HSK 5</option>
+            <option value="6">HSK 6</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Trạng thái</label>
+          <select class="select" name="status">
+            <option value="draft">draft — bản nháp (học viên không thấy)</option>
+            <option value="published">published — sẵn sàng</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Chia sẻ</label>
+          <select class="select" name="visibility">
+            <option value="private">private — chỉ mình tôi</option>
+            <option value="center">center — trong trung tâm của tôi</option>
+            <option value="public">public — thư viện chung</option>
+          </select>
+        </div>
       </div>
       <div style="margin:18px 0 6px;font-weight:600;color:var(--foreground-2);font-size:.88rem;">🏷️ Các chip thông tin</div>
       <div id="lesson-chips"></div>
@@ -714,6 +777,54 @@
       <div class="form-actions">
         <button type="button" class="btn" onclick="closeModal('lesson-modal')">Hủy</button>
         <button type="submit" class="btn btn-primary">💾 Lưu bài học</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: CLASS FORM (tạo lớp học) -->
+<div class="modal-overlay" id="class-modal">
+  <div class="modal" role="dialog" aria-labelledby="class-modal-title">
+    <div class="modal-head">
+      <div class="modal-title" id="class-modal-title">Tạo lớp học</div>
+      <button class="modal-close" onclick="closeModal('class-modal')" aria-label="Đóng"><span id="ic-x-class"></span></button>
+    </div>
+    <form id="class-form" class="modal-body">
+      <div class="form-field">
+        <label>Tên lớp <span class="req">*</span></label>
+        <input class="input" name="name" placeholder="VD: Lớp HSK1 tối thứ 3-5" required>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn" onclick="closeModal('class-modal')">Hủy</button>
+        <button type="submit" class="btn btn-primary">💾 Tạo lớp</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: ASSIGNMENT FORM (giao bài) -->
+<div class="modal-overlay" id="assignment-modal">
+  <div class="modal" role="dialog" aria-labelledby="assignment-modal-title">
+    <div class="modal-head">
+      <div class="modal-title" id="assignment-modal-title">Giao bài mới</div>
+      <button class="modal-close" onclick="closeModal('assignment-modal')" aria-label="Đóng"><span id="ic-x-assign"></span></button>
+    </div>
+    <form id="assignment-form" class="modal-body">
+      <div class="form-field">
+        <label>Lớp <span class="req">*</span></label>
+        <select class="select" name="class_id" required></select>
+      </div>
+      <div class="form-field">
+        <label>Bài học <span class="req">*</span></label>
+        <select class="select" name="lesson_id" required></select>
+      </div>
+      <div class="form-field">
+        <label>Hạn chót</label>
+        <input class="input" name="due_at" type="datetime-local">
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn" onclick="closeModal('assignment-modal')">Hủy</button>
+        <button type="submit" class="btn btn-primary">📤 Giao bài</button>
       </div>
     </form>
   </div>
@@ -850,10 +961,13 @@
 <div class="toast-wrap" id="toast-wrap" aria-live="polite" aria-atomic="true"></div>
 
 <!-- ════ SCRIPTS ════ -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="js/data.js?v=5"></script>
-<script src="js/config.js?v=3"></script>
-<script src="js/storage.js?v=6"></script>
-<script src="js/admin.js?v=6"></script>
+<script src="js/config.js?v=4"></script>
+<script src="js/storage.js?v=7"></script>
+<script src="js/supabase-store.js?v=1"></script>
+<script src="js/audio.js"></script>
+<script src="js/admin.js?v=8"></script>
 <script>
   // Inject icons vào các placeholder span (giữ HTML gọn)
   document.getElementById('ic-dash').innerHTML = I.dashboard;
@@ -916,6 +1030,8 @@
   document.getElementById('ic-plus-u').innerHTML = I.plus;
   document.getElementById('ic-x11').innerHTML = I.x;
   document.getElementById('ic-x12').innerHTML = I.x;
+  const spkV = document.getElementById('ic-spk-v');
+  if (spkV && I.volume) spkV.innerHTML = I.volume;
 </script>
 </body>
 </html>
